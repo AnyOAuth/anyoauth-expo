@@ -1,28 +1,60 @@
 # @anyoauth/expo
 
-Generated AnyOAuth secret-free local login SDK 0.1.0.
+Google and GitHub login for your app. [Quickstart](https://anyoauth.com/docs/) · [Frontend integrations](https://anyoauth.com/docs/frontend-integrations/) · [Custom integration](https://anyoauth.com/docs/custom-integration/)
 
-`import { AnyOAuth } from '@anyoauth/expo'`
+## Install
 
-Construct with `new AnyOAuth({ clientId: 'public-id' })`.
-Browser and Expo packages expose local helpers only. Use your backend for code exchange and application sessions.
-Helpers: createTransaction, pkceChallenge({codeVerifier}), authorizationUrl({provider, redirectUri, state, codeChallenge}), validateCallback({callbackUrl, redirectUri, state, expiresAt}).
-Persist and atomically consume the transaction in the initiating session. Only Google/GitHub and exact HTTPS or HTTP-loopback callbacks are supported. Null profile fields are legitimate. No automatic retries or HTTP redirects. Default timeout is 10 seconds including the body.
+Install the current checkout: `npm install /absolute/path/to/anyoauth-expo`, then `npx expo install expo-crypto`. Import `AnyOAuth` from `@anyoauth/expo/native` and pass `crypto: Crypto` after importing `* as Crypto from "expo-crypto"`.
 
-Run `npm run typecheck` and `npm test` from this package. Node 22+ provides Web Crypto; browsers and Expo require standards-compatible crypto.subtle and crypto.getRandomValues. Expo applications must install an appropriate Web Crypto implementation if their runtime lacks it; no insecure random fallback is provided.
+The new helpers are in the updated source; initial published `0.1.0` packages predate them. Registry publication and GitHub source distribution are separate steps.
 
-License: MIT. Package coordinates do not imply registry publication.
+## Use your backend
 
-## Expo native crypto
+Open your backend's login route to sign in. Its confidential SDK verifies the result and establishes the application session. Client secrets stay on the backend. Browser-only OAuth is deferred. Native callbacks must use HTTPS or HTTP loopback; app-resume behavior is application-owned.
 
-Run `npx expo install expo-crypto` in your application. Import `* as Crypto from "expo-crypto"` and `{ AnyOAuth } from "@anyoauth/expo/native"`, then construct `new AnyOAuth({clientId: "public-id", crypto: Crypto})`. The native entry uses expo-crypto directly; Hermes does not need crypto.subtle or an insecure random fallback. The base entry remains available for Web Crypto runtimes.
+For existing code integrations, local helpers remain available:
+
+```javascript
+// Supply these public settings from your app configuration.
+const settings = globalThis.ANYOAUTH_SETTINGS ?? {};
+import { AnyOAuth } from "@anyoauth/expo/native";
+
+import * as Crypto from 'expo-crypto';
+
+const client = new AnyOAuth({
+  crypto: Crypto,
+  clientId: settings.ANYOAUTH_CLIENT_ID ?? "YOUR_CLIENT_ID",
+  baseUrl: settings.ANYOAUTH_API_ORIGIN ?? "https://api.anyoauth.com",
+});
+
+const transaction = await client.createLoginAttempt();
+// Persist this transaction in the initiating session before navigation.
+const authorizationUrl = client.createLoginURL({
+  provider: "google",
+  redirectUri: settings.ANYOAUTH_REDIRECT_URI ?? "https://your-app.example/auth/callback",
+  state: transaction.state,
+  codeChallenge: transaction.codeChallenge
+});
+```
+
+Persist the generated attempt before navigation and validate the callback against its saved state and expiry. Your backend redeems the code with the original verifier and client secret. [Callback protection](https://anyoauth.com/docs/redirects/).
+
+## Reference and compatibility
+
+[sdk.json](sdk.json) defines public methods, inputs, outputs and supported managed integrations. [schema.json](schema.json) contains HTTP and SDK models. Field names stay camelCase; methods use the language's normal casing. Existing SDK methods and HTTP payloads remain compatible.
+
+- `createLoginAttempt`
+- `createLoginURL`
+- `validateLoginCallback`
+
+## Verify
+
+Run `node verify.mjs` with the native toolchain installed. Tests use local fixtures, not production credentials.
+
+License: MIT.
 
 ## Source and releases
 
 Repository: https://github.com/AnyOAuth/anyoauth-expo
 
-GitHub prerelease: https://github.com/AnyOAuth/anyoauth-expo/releases/tag/v0.1.0
-
-Clone this repository, then run `node verify.mjs` with the native toolchain installed to build and execute the package's conformance suite. Source is generated in the AnyOAuth monorepo; propose changes there so every language stays aligned. GitHub hosts source archives and checksums. Package registry publication is separate.
-
-This initial source release has full advertised-method conformance coverage. Runtime line/branch coverage for the whole language matrix remains a separate release gate; see https://anyoauth.com/docs/libraries/.
+Initial source prerelease: https://github.com/AnyOAuth/anyoauth-expo/releases/tag/v0.2.0. See the installation section for availability of the new API. Source is generated in the AnyOAuth monorepo; propose changes there so every language stays aligned. Registry publication and GitHub distribution are separate release steps.
